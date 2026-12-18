@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App: a qué cliente conviene llamar</title><meta name="description" content="Cambia el costo de la llamada y el valor del cliente, y compara cuatro formas de elegir a quién llamar.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>:root{--accent:#1f5fa8}</style><link rel="stylesheet" href="../../assets/app.css"></head><body>
+<header class="top"><span class="name">Gabriel David Mejía López</span><nav aria-label="Principal"><a href="../../proyectos/telecom.html">← Volver al proyecto</a><a href="../../index.html">Portada</a><span class="sim">Datos simulados</span></nav></header>
+<main class="app">
+<section class="intro"><p class="sector">Telecomunicaciones · App interactiva</p><h1>¿A quién llamarías tú?</h1>
+<p>Cambia lo que cuesta una llamada y lo que vale un cliente. La app mide cada estrategia en 40.000 clientes de un experimento con llamadas al azar.</p></section>
+<div class="grid">
+<aside class="panel"><h2>Tus supuestos</h2><p class="ayuda">Valores en miles de pesos.</p>
+<div class="ctrl"><label for="c">Costo de cada llamada <b></b></label><input id="c" type="range" min="2" max="50" step="1" value="12"></div>
+<div class="ctrl"><label for="mg">Margen sobre la factura <b></b></label><input id="mg" type="range" min=".1" max=".6" step=".01" value=".35"></div>
+<div class="ctrl"><label for="ms">Meses de margen que se conservan <b></b></label><input id="ms" type="range" min="3" max="24" step="1" value="12"></div>
+<div class="card" style="background:var(--f);border:0;padding:14px"><p style="margin:0;font-size:14px">Conviene llamar a</p><b id="kk" style="font-size:34px;color:var(--n)"></b><p style="margin:0;font-size:13.5px;color:var(--s)">de los clientes. Las demás estrategias llaman a la misma cantidad.</p></div>
+</aside>
+<div class="zona">
+<div class="kpis"><div class="kpi" id="k1"></div><div class="kpi" id="k2"></div><div class="kpi" id="k3"></div><div class="kpi" id="k4"></div></div>
+<div class="card"><h3>Ganancia neta según a cuántos llamas</h3><p class="sub">Millones de pesos por cada 10.000 clientes.</p>
+<div class="ley"><span><i style="background:#1f5fa8"></i>Eligiendo por efecto de la llamada</span><span><i style="background:#9a9587"></i>Eligiendo por riesgo de fuga</span></div><canvas id="g1" class="alto" role="img" aria-label="Gráfico de líneas: ganancia neta según el porcentaje de clientes contactados, eligiendo por efecto de la llamada frente a eligiendo por riesgo de fuga"></canvas></div>
+<div class="card"><h3>Medido en el experimento</h3><p class="sub">Ganancia por 10.000 clientes, con intervalo de confianza del 95 %.</p><table id="t"></table></div>
+</div></div>
+<section class="nota"><h2>Cómo funciona</h2>
+<p>La mitad de los clientes recibió la llamada al azar. Eso permite medir el efecto sin sesgo: se compara la fuga entre los grupos. Con esos datos se estimó, para cada cliente, cuánto cambia su probabilidad de irse si lo llaman (uplift).</p>
+<p>Como los datos son simulados, también se conoce el efecto verdadero. La curva usa ese efecto; la tabla usa solo lo que mediría una empresa real.</p></section>
+<footer class="foot"><span>Gabriel David Mejía López — Analista de datos y finanzas, Manizales</span><span><a href="../../proyectos/telecom.html">Volver al proyecto</a> · <a href="../../index.html">Portada</a> · Datos simulados</span></footer>
+</main>
+<script src="../../assets/ui.js"></script><script src="datos.js"></script><script src="modelo.js"></script>
+<script>
+const D = window.DATOS;
+function pintar() {
+  const r = Modelo.evaluar(D, +c.value, +mg.value, +ms.value), f = r.filas;
+  kk.textContent = UI.fmt(f[3].contactados, 0) + ' %';
+  UI.kpi(k1, 'Ganancia eligiendo por efecto', UI.fmt(f[3].ganancia, 1) + ' M');
+  UI.kpi(k2, 'Eligiendo por riesgo', UI.fmt(f[1].ganancia, 1) + ' M');
+  UI.kpi(k3, 'Llamando a todos', UI.fmt(f[0].ganancia, 1) + ' M');
+  UI.kpi(k4, 'Llamadas que perjudican', UI.fmt(f[3].empeoran, 1) + ' %');
+  UI.linea(g1, {series: [{nombre: 'Por riesgo', color: UI.C.g, puntos: r.curvas.riesgo}, {nombre: 'Por efecto', color: UI.C.a, ancho: 3, puntos: r.curvas.efecto}],
+    x0: 0, x1: 100, fx: v => v + ' %', fxt: v => 'Llamando al ' + UI.fmt(v, 0) + ' %', fy: v => UI.fmt(v, 0), fyt: v => UI.fmt(v, 1) + ' M', etx: 'Clientes contactados',
+    antes: (x, X, Y, w, h) => { x.strokeStyle = '#c9c5b8'; x.beginPath(); x.moveTo(X(0), Y(0)); x.lineTo(X(100), Y(0)); x.stroke(); }});
+  t.innerHTML = '<tr><th scope="col">Estrategia</th><th scope="col">Contactados</th><th scope="col">Ganancia</th><th scope="col">IC 95 %</th><th scope="col">Perjudica</th></tr>' + f.map((x, i) =>
+    `<tr class="${i === 3 ? 'dest' : ''}"><td>${x.nombre}</td><td>${UI.fmt(x.contactados, 0)} %</td><td>${UI.fmt(x.ganancia, 1)}</td><td>${UI.fmt(x.ic[0], 0)} a ${UI.fmt(x.ic[1], 0)}</td><td>${UI.fmt(x.empeoran, 1)} %</td></tr>`).join('');
+}
+UI.rango('c', pintar); UI.rango('mg', () => {}, 2); document.querySelector('label[for=mg] b').textContent = '35 %';
+mg.addEventListener('input', () => { document.querySelector('label[for=mg] b').textContent = UI.fmt(100 * mg.value, 0) + ' %'; pintar(); });
+UI.rango('ms', pintar); pintar(); addEventListener('resize', pintar);
+</script></body></html>
