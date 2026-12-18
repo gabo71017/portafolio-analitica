@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App: cuándo intervenir una máquina</title><meta name="description" content="Cambia lo que cuesta una falla y una parada planeada, y mira qué política de mantenimiento conviene.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>:root{--accent:#a85a1e}</style><link rel="stylesheet" href="../../assets/app.css"></head><body>
+<header class="top"><span class="name">Gabriel David Mejía López</span><nav aria-label="Principal"><a href="../../proyectos/manufactura.html">← Volver al proyecto</a><a href="../../index.html">Portada</a><span class="sim">Datos simulados</span></nav></header>
+<main class="app">
+<section class="intro"><p class="sector">Manufactura · App interactiva</p><h1>¿Cuánto cuesta esperar a que falle?</h1>
+<p>Pon los costos de tu planta. La app elige el mejor umbral con 200 bombas y lo prueba en otras 250 que nunca vio.</p></section>
+<div class="grid">
+<aside class="panel"><h2>Tus costos</h2><p class="ayuda">En millones de pesos por evento.</p>
+<div class="ctrl"><label for="f">Costo de una falla <b></b></label><input id="f" type="range" min="5" max="80" step="1" value="25"></div>
+<div class="ctrl"><label for="p">Costo de una parada planeada <b></b></label><input id="p" type="range" min="1" max="20" step=".5" value="4"></div>
+<div class="ctrl"><label for="a">Días entre la orden y la intervención <b></b></label><input id="a" type="range" min="0" max="7" step="1" value="2"></div>
+<div class="card" style="background:var(--f);border:0;padding:14px"><p style="margin:0;font-size:14px">El modelo ordena intervenir cuando el riesgo de falla a 7 días llega a</p><b id="u" style="font-size:34px;color:var(--n)"></b></div>
+</aside>
+<div class="zona">
+<div class="kpis"><div class="kpi" id="k1"></div><div class="kpi" id="k2"></div><div class="kpi" id="k3"></div><div class="kpi" id="k4"></div></div>
+<div class="card"><h3>Costo por cada 1.000 días de operación</h3><p class="sub">Millones de pesos, en las 250 bombas de prueba.</p><canvas id="g1" class="medio" role="img" aria-label="Gráfico de barras horizontales: costo por cada 1.000 días de operación según la política de mantenimiento"></canvas></div>
+<div class="dos">
+<div class="card"><h3>Así se elige el umbral</h3><p class="sub">Costo en validación según el riesgo que activa la orden.</p><canvas id="g2" class="alto" role="img" aria-label="Gráfico de líneas: costo en validación según el riesgo que activa la orden de intervención"></canvas></div>
+<div class="card"><h3>Detalle</h3><p class="sub">Fallas evitadas y vida útil aprovechada.</p><table id="t"></table></div>
+</div></div></div>
+<section class="nota"><h2>Cómo funciona</h2>
+<p>Un modelo de gradient boosting estima, cada día, el riesgo de que la bomba falle en los próximos 7 días. Si la intervención llega tarde, se paga la falla. El costo se divide entre los días de operación para no premiar cambios demasiado tempranos.</p>
+<p>Los umbrales del modelo, de la alarma de vibración y de la edad se eligen con bombas de validación y se aplican sin cambios a las de prueba.</p></section>
+<footer class="foot"><span>Gabriel David Mejía López — Analista de datos y finanzas, Manizales</span><span><a href="../../proyectos/manufactura.html">Volver al proyecto</a> · <a href="../../index.html">Portada</a> · Datos simulados</span></footer>
+</main>
+<script src="../../assets/ui.js"></script><script src="datos.js"></script><script src="modelo.js"></script>
+<script>
+const D = window.DATOS, col = [UI.C.g, UI.C.g, UI.C.g, UI.C.a, '#c9c5b8'];
+function pintar() {
+  const F = +f.value, P = +p.value, A = +a.value, r = Modelo.evaluar(D, P, F, A), m = r.filas[3], e = r.filas[1], v = r.filas[2];
+  u.textContent = UI.fmt(100 * r.umbral, 1) + ' %';
+  UI.kpi(k1, 'Costo con el modelo', UI.fmt(m.costo, 1));
+  UI.kpi(k2, 'Ahorro frente al cambio por edad', UI.fmt(100 * (1 - m.costo / e.costo), 0) + ' %');
+  UI.kpi(k3, 'Ahorro frente a la alarma simple', UI.fmt(100 * (1 - m.costo / v.costo), 0) + ' %');
+  UI.kpi(k4, 'Fallas evitadas', UI.fmt(m.evitadas, 0) + ' %');
+  UI.barras(g1, {horiz: 1, cats: r.filas.map(x => x.nombre.replace('Falla conocida (límite)', 'Límite teórico')), series: [{nombre: 'Costo', colores: col, vals: r.filas.map(x => x.costo)}], fy: v => UI.fmt(v, 1)});
+  UI.linea(g2, {logx: 1, series: [{nombre: 'Costo', color: UI.C.a, ancho: 3, puntos: D.us.map((x, k) => [100 * x, 1000 * r.curva[k]])}], xt: [1, 5, 10, 25, 50], fx: v => UI.fmt(v, 0) + ' %',
+    fxt: v => 'Umbral ' + UI.fmt(v, 1) + ' %', fy: v => UI.fmt(v, 0), etx: 'Riesgo que activa la orden (escala logarítmica)',
+    despues: (x, X, Y, w, h, mm) => { x.strokeStyle = UI.C.o; x.lineWidth = 2; x.beginPath(); x.moveTo(X(100 * r.umbral), mm.t); x.lineTo(X(100 * r.umbral), h - mm.b); x.stroke(); }});
+  t.innerHTML = '<tr><th scope="col">Política</th><th scope="col">Fallas evitadas</th><th scope="col">Vida aprovechada</th></tr>' + r.filas.map((x, i) => `<tr class="${i === 3 ? 'dest' : ''}"><td>${x.nombre}</td><td>${UI.fmt(x.evitadas, 0)} %</td><td>${UI.fmt(x.vida, 0)} %</td></tr>`).join('');
+}
+UI.rango('f', pintar); UI.rango('p', pintar, 1); UI.rango('a', pintar); pintar(); addEventListener('resize', pintar);
+</script></body></html>
