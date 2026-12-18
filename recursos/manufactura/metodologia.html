@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metodología</title><meta property="og:title" content="Metodología"><meta name="description" content="Metodología. Proyecto de analítica con datos simulados.">
+<style>
+:root{--t:#191919;--s:#5f6368;--a:#a85a1e;--l:#e3e6ea}
+*{box-sizing:border-box}body{margin:0;font:17px/1.65 system-ui,"Segoe UI",sans-serif;color:var(--t);background:#fff}
+main{max-width:820px;margin:auto;padding:36px 24px 80px}a{color:var(--a)}
+h1{font-size:clamp(28px,4.5vw,40px);line-height:1.15;letter-spacing:-.02em;margin:20px 0 16px}
+h2{font-size:24px;line-height:1.3;margin:44px 0 10px}p{margin:0 0 14px}li{margin:6px 0}
+img{width:100%;height:auto;border:1px solid var(--l);border-radius:8px;display:block;margin:20px 0}figure{margin:0}figcaption{display:none}
+blockquote{margin:0 0 16px;padding:10px 16px;background:#f3f6fa;border-radius:6px}blockquote p{margin:0}
+.tabla{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:15.5px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--l);vertical-align:top}th{color:var(--s);font-weight:600}
+pre{background:#f3f6fa;border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:14.5px}code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+</style></head><body><main><a href="../../proyectos/manufactura.html">← Volver al proyecto</a>
+<h1 id="metodología-mantenimiento-predictivo">Metodología: mantenimiento
+predictivo</h1>
+<h2 id="problema-y-decisión">Problema y decisión</h2>
+<p>Cada día se decide si ordenar la intervención de una bomba. Una falla
+cuesta 25 millones; una parada planeada, 4. La orden tarda 2 días en
+ejecutarse.</p>
+<h2 id="datos-simulados">Datos simulados</h2>
+<p>900 bombas. El desgaste acumula incrementos gamma con ritmo propio y
+carga variable; la bomba falla al cruzar un umbral. La vibración crece
+con el cubo del desgaste y la temperatura con el cuadrado, más ruido y
+estacionalidad.</p>
+<h2 id="método">Método</h2>
+<ol type="1">
+<li><strong>Variables solo hacia atrás:</strong> medias móviles de 5 y
+20 días, tendencia, carga de 30 días y exceso sobre el nivel normal de
+cada bomba (sus primeros 14 días).</li>
+<li><strong>Modelo:</strong> gradient boosting que estima la
+probabilidad de falla en 7 días.</li>
+<li><strong>Umbral por costo:</strong> se elige el umbral que minimiza
+el costo por día de operación en 200 bombas de validación. Resulta 3,6
+%.</li>
+<li><strong>Prueba:</strong> 250 bombas nunca vistas. Intervalo de
+confianza por remuestreo de bombas.</li>
+</ol>
+<h2 id="por-qué-costo-por-día">Por qué costo por día</h2>
+<p>Cambiar demasiado pronto evita fallas pero desperdicia vida útil.
+Dividir el costo total entre los días operados (teorema de renovación)
+cuenta ambos efectos.</p>
+<h2 id="sensibilidad">Sensibilidad</h2>
+<p><code>results/sensibilidad.csv</code> repite la elección de umbrales
+para costos de falla de 8 a 60 millones. El modelo es la política más
+barata en todos; su ventaja sobre la alarma simple va de 10 % a 21
+%.</p>
+<h2 id="validación">Validación</h2>
+<ul>
+<li>Las variables de un día no cambian si se borran los días siguientes
+(<code>tests/test_politicas.py</code>).</li>
+<li>La app reproduce los costos de Python.</li>
+</ul>
+<h2 id="límites">Límites</h2>
+<p>Un solo modo de falla y una señal clara. Todas las bombas se observan
+hasta fallar; con mantenimiento preventivo real habría censura y se
+necesitarían modelos de supervivencia.</p>
+</main></body></html>
