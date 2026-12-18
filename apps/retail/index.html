@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App: cuánto pedir de cada producto</title><meta name="description" content="Cambia lo que cuesta perder una venta o guardar un producto y mira qué política de inventario conviene.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>:root{--accent:#6b3fa0}</style><link rel="stylesheet" href="../../assets/app.css"></head><body>
+<header class="top"><span class="name">Gabriel David Mejía López</span><nav aria-label="Principal"><a href="../../proyectos/retail.html">← Volver al proyecto</a><a href="../../index.html">Portada</a><span class="sim">Datos simulados</span></nav></header>
+<main class="app">
+<section class="intro"><p class="sector">Retail · App interactiva</p><h1>¿Qué te duele más: perder la venta o llenar la bodega?</h1>
+<p>Cambia los dos costos. La app recalcula cuánto conviene pedir y compara cuatro políticas en 200 productos y 25 semanas que el modelo no vio.</p></section>
+<div class="grid">
+<aside class="panel"><h2>Tus costos</h2><p class="ayuda">Por unidad, en la moneda que quieras.</p>
+<div class="ctrl"><label for="m">Margen que se pierde si falta el producto <b></b></label><input id="m" type="range" min="1" max="20" step=".5" value="5"></div>
+<div class="ctrl"><label for="h">Costo de guardar una unidad un día <b></b></label><input id="h" type="range" min=".05" max=".6" step=".01" value=".2"></div>
+<div class="card" style="background:var(--f);border:0;padding:14px"><p style="margin:0;font-size:14px">Con estos costos conviene pedir hasta cubrir el</p><b id="q" style="font-size:34px;color:var(--n)"></b><p style="margin:0;font-size:13.5px;color:var(--s)" id="qx"></p></div>
+</aside>
+<div class="zona">
+<div class="kpis"><div class="kpi" id="k1"></div><div class="kpi" id="k2"></div><div class="kpi" id="k3"></div><div class="kpi" id="k4"></div></div>
+<div class="card"><h3>Costo total en 25 semanas</h3><p class="sub">Cada política usa el mismo objetivo de cobertura.</p><canvas id="g1" class="medio" role="img" aria-label="Gráfico de barras horizontales: costo total en 25 semanas según la política de inventario"></canvas></div>
+<div class="dos">
+<div class="card"><h3>Ventas perdidas frente a inventario</h3><p class="sub">Cada punto es un objetivo de cobertura. Abajo a la izquierda es mejor.</p>
+<div class="ley"><span><i style="background:#6b3fa0"></i>Machine learning</span><span><i style="background:#9a9587"></i>Fórmula clásica</span><span><i style="background:#1a1d21"></i>Límite teórico</span></div><canvas id="g2" class="alto" role="img" aria-label="Gráfico de dispersión en líneas: ventas perdidas frente a inventario medio según el objetivo de cobertura"></canvas></div>
+<div class="card"><h3>Un producto, día a día</h3><p class="sub">Unidades en la tienda al cerrar. Las bandas de color son días con ventas perdidas.</p>
+<div class="ley"><span><i style="background:#6b3fa0"></i>Machine learning</span><span><i style="background:#9a9587"></i>Fórmula clásica</span></div><canvas id="g3" class="alto" role="img" aria-label="Gráfico de líneas: unidades en tienda al cerrar cada día para un producto, machine learning frente a fórmula clásica"></canvas></div>
+</div>
+<div class="card"><table id="t"></table></div>
+</div></div>
+<section class="nota"><h2>Cómo funciona</h2>
+<p>Pedir de más cuesta guardar; pedir de menos cuesta la venta. El punto que equilibra ambos es un percentil de la demanda: margen ÷ (margen + costo de guardar durante la semana de revisión).</p>
+<p>Para cada percentil se entrenó un modelo de gradient boosting por cuantiles y se simularon los pedidos, las entregas a 5 días y las ventas perdidas. La app usa el percentil calculado más cercano al tuyo. La "demanda conocida" es un límite teórico, no una política posible.</p></section>
+<footer class="foot"><span>Gabriel David Mejía López — Analista de datos y finanzas, Manizales</span><span><a href="../../proyectos/retail.html">Volver al proyecto</a> · <a href="../../index.html">Portada</a> · Datos simulados</span></footer>
+</main>
+<script src="../../assets/ui.js"></script><script src="datos.js"></script><script src="modelo.js"></script>
+<script>
+const D = window.DATOS, ML = 'Machine learning por cuantiles', CL = 'Fórmula clásica (media y desviación)', OR = 'Demanda conocida (límite)', RG = 'Regla de 18 días de venta';
+const corto = {[RG]: 'Regla de 18 días', [CL]: 'Fórmula clásica', [ML]: 'Machine learning', [OR]: 'Límite teórico'};
+const col = {[RG]: '#c9c5b8', [CL]: UI.C.g, [ML]: UI.C.a, [OR]: UI.C.n};
+function pintar() {
+  const m = +document.getElementById('m').value, h = +document.getElementById('h').value, q = Modelo.cuantil(m, h), r = Modelo.politicas(D, m, h);
+  document.getElementById('q').textContent = 'percentil ' + UI.fmt(100 * q, 0);
+  document.getElementById('qx').textContent = Math.abs(r.q - q) > .005 ? `Se usa el percentil calculado más cercano: ${UI.fmt(100 * r.q, 0)}.` : 'de la demanda esperada.';
+  const f = Object.fromEntries(r.filas.map(x => [x.nombre, x])), a = f[ML], b = f[CL];
+  UI.kpi(k1, 'Costo con machine learning', UI.fmt(a.costo / 1000, 0) + ' mil');
+  UI.kpi(k2, 'Ahorro frente a la fórmula clásica', UI.fmt(100 * (1 - a.costo / b.costo), 1) + ' %');
+  UI.kpi(k3, 'Nivel de servicio', UI.fmt(a.servicio, 1) + ' %');
+  UI.kpi(k4, 'Inventario medio', UI.fmt(a.inventario, 0) + ' u.');
+  UI.barras(g1, {horiz: 1, cats: r.filas.map(x => corto[x.nombre]), series: [{nombre: 'Costo', colores: r.filas.map(x => col[x.nombre]), vals: r.filas.map(x => x.costo / 1000)}], fy: v => UI.fmt(v, 0) + ' mil'});
+  const sr = n => ({nombre: corto[n], color: col[n], ancho: n === ML ? 3 : 2.5, puntos: D.grilla.map(g => [g.politicas[n].unidades_dia / Modelo.DIAS, g.politicas[n].perdidas])});
+  UI.linea(g2, {series: [sr(ML), sr(CL), sr(OR)], fx: v => UI.fmt(v, 0), etx: 'Inventario medio (unidades)', fxt: v => 'Inventario ' + UI.fmt(v, 0),
+    despues: (x, X, Y) => { [ML, CL].forEach(n => { const p = Modelo.cercano(D, r.q).politicas[n]; x.fillStyle = col[n]; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(X(p.unidades_dia / Modelo.DIAS), Y(p.perdidas), 8, 0, 7); x.fill(); x.stroke(); }); }});
+  const ea = a.ej, eb = b.ej, dd = [...Array(ea.ej_stock.length).keys()];
+  UI.linea(g3, {series: [{nombre: 'Fórmula clásica', color: UI.C.g, puntos: dd.map(i => [i + 1, eb.ej_stock[i]])}, {nombre: 'Machine learning', color: UI.C.a, ancho: 3, puntos: dd.map(i => [i + 1, ea.ej_stock[i]])}],
+    xt: [1, 50, 100, 150], etx: 'Día', fxt: v => 'Día ' + v,
+    antes: (x, X, Y, w, h, mm) => { [[eb, '#9a9587', 0], [ea, '#6b3fa0', 1]].forEach(([e, c, k]) => e.ej_perdida.forEach((p, i) => { if (p > 0) { x.fillStyle = k ? 'rgba(107,63,160,.30)' : 'rgba(154,149,135,.35)'; x.fillRect(X(i + 1) - 2, k ? mm.t : mm.t + 8, 4, 10); } })); }});
+  document.getElementById('t').innerHTML = '<tr><th scope="col">Política</th><th scope="col">Costo</th><th scope="col">Servicio</th><th scope="col">Ventas perdidas</th><th scope="col">Inventario medio</th></tr>' +
+    r.filas.map(x => `<tr class="${x.nombre === ML ? 'dest' : ''}"><td>${corto[x.nombre]}</td><td>${UI.fmt(x.costo / 1000, 0)} mil</td><td>${UI.fmt(x.servicio, 1)} %</td><td>${UI.fmt(x.perdidas)}</td><td>${UI.fmt(x.inventario)}</td></tr>`).join('');
+}
+UI.rango('m', pintar, 1); UI.rango('h', pintar, 2); pintar(); addEventListener('resize', pintar);
+</script></body></html>
