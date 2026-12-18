@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App: cuadro de turnos en urgencias</title><meta name="description" content="Arma un cuadro de turnos y mira cómo cambia la espera en un servicio de urgencias simulado.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>:root{--accent:#1e7a4c}</style><link rel="stylesheet" href="../../assets/app.css"></head><body>
+<header class="top"><span class="name">Gabriel David Mejía López</span><nav aria-label="Principal"><a href="../../proyectos/salud.html">← Volver al proyecto</a><a href="../../index.html">Portada</a><span class="sim">Datos simulados</span></nav></header>
+<main class="app">
+<section class="intro"><p class="sector">Salud · App interactiva</p><h1>Arma tu cuadro de turnos</h1>
+<p>Decide cuántos turnos de 8 horas empiezan en cada franja. La app atiende a los 25.997 pacientes de 12 semanas de prueba, uno por uno, y te muestra cuánto esperan.</p></section>
+<div class="grid">
+<aside class="panel"><h2>Turnos que empiezan en cada franja</h2><p class="ayuda">Cada turno dura 8 horas, así que cubre su franja y la siguiente.</p>
+<div class="botones" id="presets"></div>
+<div id="steps" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"></div>
+<p class="ayuda" style="margin-top:16px" id="total"></p></aside>
+<div class="zona">
+<div class="kpis"><div class="kpi" id="k1"></div><div class="kpi" id="k2"></div><div class="kpi" id="k3"></div><div class="kpi" id="k4"></div></div>
+<div class="card"><h3>Espera media según la hora de llegada</h3><p class="sub">Minutos. Pasa el cursor sobre el gráfico para ver cada hora.</p>
+<div class="ley"><span><i style="background:#1e7a4c"></i>Tu cuadro</span><span><i style="background:#9a9587"></i>Cuadro actual</span></div><canvas id="g1" class="alto" role="img" aria-label="Gráfico de líneas: espera media según la hora de llegada, tu cuadro de turnos frente al cuadro actual"></canvas></div>
+<div class="card"><h3>Médicos presentes por franja</h3><p class="sub">Tu cuadro frente al actual.</p><canvas id="g2" class="medio" role="img" aria-label="Gráfico de barras: médicos presentes por franja horaria, tu cuadro frente al actual"></canvas></div>
+</div></div>
+<section class="nota"><h2>Cómo funciona</h2>
+<p>Los pacientes llegan según las 12 semanas de prueba del proyecto. Cada uno tiene un triage del 2 al 5 y un tiempo de atención. Cuando hay médicos libres, se atiende primero al de triage más urgente y, entre iguales, al que llegó antes.</p>
+<p>Es la misma simulación del código en Python, escrita también para el navegador. Las pruebas comprueban que ambas dan exactamente los mismos resultados.</p></section>
+<footer class="foot"><span>Gabriel David Mejía López — Analista de datos y finanzas, Manizales</span><span><a href="../../proyectos/salud.html">Volver al proyecto</a> · <a href="../../index.html">Portada</a> · Datos simulados</span></footer>
+</main>
+<script src="../../assets/ui.js"></script><script src="datos.js"></script><script src="modelo.js"></script>
+<script>
+const D = window.DATOS, F = ['0–4 h', '4–8 h', '8–12 h', '12–16 h', '16–20 h', '20–24 h'];
+const ACT = D.presets['Actual (18 turnos)'];
+let x = [...ACT];
+const base = Modelo.simular(D, Modelo.dotacion(ACT)), bi = Modelo.indicadores(D, base), bh = Modelo.porHora(D, base);
+const pre = document.getElementById('presets');
+for (const n in D.presets) { const b = document.createElement('button'); b.textContent = n.replace(' turnos', ''); b.onclick = () => { x = [...D.presets[n]]; pintar(); }; pre.appendChild(b); }
+const st = document.getElementById('steps');
+F.forEach((f, i) => { const d = document.createElement('div'); d.innerHTML = `<div style="font-size:13px;color:var(--s);margin-bottom:4px">${f}</div><div class="step"><button aria-label="Quitar un turno de ${f}">−</button><output></output><button aria-label="Agregar un turno de ${f}">+</button></div>`;
+  const [m, p] = d.querySelectorAll('button'); m.onclick = () => { x[i] = Math.max(0, x[i] - 1); pintar(); }; p.onclick = () => { x[i] = Math.min(12, x[i] + 1); pintar(); }; st.appendChild(d); });
+function pintar() {
+  st.querySelectorAll('output').forEach((o, i) => o.textContent = x[i]);
+  pre.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('on', JSON.stringify(Object.values(D.presets)[k]) === JSON.stringify(x)); b.setAttribute('aria-pressed', b.classList.contains('on')); });
+  const dot = Modelo.dotacion(x), tot = x.reduce((a, b) => a + b, 0);
+  document.getElementById('total').innerHTML = `<b>${tot} turnos al día</b> (el actual usa 18).` + (Math.min(...dot) === 0 ? '<br><span class="peor">Hay una franja sin médicos.</span>' : '');
+  if (dot.every(v => v === 0)) return;
+  const e = Modelo.simular(D, dot), k = Modelo.indicadores(D, e), h = Modelo.porHora(D, e);
+  UI.kpi(k1, 'Espera media', UI.fmt(k.espera_media, 0) + ' min', k.espera_media - bi.espera_media);
+  UI.kpi(k2, '9 de cada 10 esperan menos de', UI.fmt(k.espera_p90, 0) + ' min', k.espera_p90 - bi.espera_p90);
+  UI.kpi(k3, 'Urgentes atendidos en 30 min', UI.fmt(k.urgente_30min, 1) + ' %', k.urgente_30min - bi.urgente_30min, false);
+  UI.kpi(k4, 'Esperan más de 2 horas', UI.fmt(k.mas_2h, 1) + ' %', k.mas_2h - bi.mas_2h);
+  const hh = [...Array(24).keys()];
+  UI.linea(g1, {series: [{nombre: 'Cuadro actual', color: UI.C.g, puntos: hh.map(i => [i, bh[i]])}, {nombre: 'Tu cuadro', color: UI.C.a, ancho: 3, puntos: hh.map(i => [i, h[i]])}],
+    x0: 0, x1: 23, xt: [0, 4, 8, 12, 16, 20], fx: v => v + ' h', fy: v => UI.fmt(v, 0), fyt: v => UI.fmt(v, 0) + ' min', etx: 'Hora de llegada'});
+  UI.barras(g2, {cats: F, series: [{nombre: 'Actual', color: UI.C.g, vals: Modelo.dotacion(ACT)}, {nombre: 'Tu cuadro', color: UI.C.a, vals: dot}]});
+}
+pintar(); addEventListener('resize', pintar);
+</script></body></html>
