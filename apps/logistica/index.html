@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App: rutas de reparto</title><meta name="description" content="Elige un día de pedidos y la capacidad de los vehículos, y mira cómo el algoritmo acorta las rutas.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>:root{--accent:#b3352c}</style><link rel="stylesheet" href="../../assets/app.css"></head><body>
+<header class="top"><span class="name">Gabriel David Mejía López</span><nav aria-label="Principal"><a href="../../proyectos/logistica.html">← Volver al proyecto</a><a href="../../index.html">Portada</a><span class="sim">Datos simulados</span></nav></header>
+<main class="app">
+<section class="intro"><p class="sector">Logística · App interactiva</p><h1>Optimiza un día de reparto</h1>
+<p>Elige el día y la capacidad de los vehículos. El algoritmo corre en tu navegador: mueve, intercambia y cruza clientes entre rutas hasta acortar el recorrido.</p></section>
+<div class="grid">
+<aside class="panel"><h2>Escenario</h2><p class="ayuda">Cambia un valor y el cálculo arranca solo.</p>
+<div class="ctrl"><label for="dia">Día de pedidos <b></b></label><input id="dia" type="range" min="1" max="30" value="1"></div>
+<div class="ctrl"><label for="cap">Cajas por vehículo <b></b></label><input id="cap" type="range" min="60" max="160" step="10" value="100"></div>
+<div class="ctrl"><label for="ck">Costo por kilómetro (miles) <b></b></label><input id="ck" type="range" min="1" max="6" step=".1" value="2.8"></div>
+<div class="ctrl"><label for="cv">Costo por vehículo al día (miles) <b></b></label><input id="cv" type="range" min="50" max="400" step="10" value="180"></div>
+<div class="botones" id="vista"><button data-v="z">Por zonas</button><button data-v="c">Clarke-Wright</button><button data-v="s" class="on">Optimizado</button></div>
+<button class="prim" id="ir">Volver a optimizar</button></aside>
+<div class="zona">
+<div class="kpis"><div class="kpi" id="k1"></div><div class="kpi" id="k2"></div><div class="kpi" id="k3"></div><div class="kpi" id="k4"></div></div>
+<div class="card"><h3 id="tm">Rutas del día</h3><p class="sub">Cuadro negro: bodega. Línea gris tenue: reparto por zonas.</p><canvas id="mapa" class="mapa" role="img" aria-label="Mapa de rutas de reparto del día seleccionado, con la bodega marcada con un cuadro negro"></canvas></div>
+<div class="card"><h3>Avance del algoritmo</h3><p class="sub">Kilómetros de la mejor solución encontrada en cada momento.</p><canvas id="g2" class="medio" role="img" aria-label="Gráfico de líneas: avance del algoritmo, kilómetros de la mejor solución en cada paso"></canvas></div>
+</div></div>
+<section class="nota"><h2>Cómo funciona</h2>
+<p>El reparto por zonas divide la ciudad por ángulo desde la bodega y visita siempre al cliente más cercano. Clarke-Wright (1964) une rutas según cuántos kilómetros ahorra cada unión. El recocido simulado parte de ambas soluciones y prueba cambios pequeños; al principio acepta algunos que empeoran para no quedarse atascado.</p>
+<p>Ningún vehículo supera su capacidad y cada cliente se visita una sola vez. Es el mismo algoritmo del código en Python; el azar cambia, así que el resultado puede diferir en unos pocos kilómetros.</p></section>
+<footer class="foot"><span>Gabriel David Mejía López — Analista de datos y finanzas, Manizales</span><span><a href="../../proyectos/logistica.html">Volver al proyecto</a> · <a href="../../index.html">Portada</a> · Datos simulados</span></footer>
+</main>
+<script src="../../assets/ui.js"></script><script src="datos.js"></script><script src="modelo.js"></script>
+<script>
+const DT = window.DATOS; let E = null, vista = 's', corrida = 0;
+function escenario() {
+  const d = DT.dias[+dia.value - 1], m = Modelo.distancias(DT.bodega, d.x, d.y), q = [0, ...d.cajas], Q = +cap.value;
+  return {...m, q, Q, z: Modelo.porZonas(m.D, m.X, m.Y, q, Q), c: Modelo.ahorros(m.D, q, Q), s: null, hist: []};
+}
+function costo(R) { return R ? Modelo.total(R, E.D) * +ck.value + R.length * +cv.value : NaN; }
+function pintar() {
+  const zk = Modelo.total(E.z, E.D), R = E[vista] || E.c, rk = Modelo.total(R, E.D), sk = E.s ? Modelo.total(E.s, E.D) : NaN;
+  UI.kpi(k1, 'Por zonas', UI.fmt(zk, 0) + ' km');
+  UI.kpi(k2, E.s ? 'Optimizado' : 'Optimizando…', E.s ? UI.fmt(sk, 0) + ' km' : '…');
+  UI.kpi(k3, 'Kilómetros ahorrados', E.s ? UI.fmt(100 * (1 - sk / zk), 1) + ' %' : '…');
+  UI.kpi(k4, 'Costo del día', E.s ? UI.fmt(costo(E.s), 0) + ' mil' : '…');
+  tm.textContent = `Día ${dia.value}: ${E.q.length - 1} pedidos, ${R.length} vehículos, ${UI.fmt(rk, 0)} km`;
+  const [x, w, h] = UI.lienzo(mapa), X = E.X, Y = E.Y;
+  const a0 = Math.min(...X), a1 = Math.max(...X), b0 = Math.min(...Y), b1 = Math.max(...Y), s = Math.min((w - 40) / (a1 - a0), (h - 40) / (b1 - b0));
+  const P = i => [w / 2 + (X[i] - (a0 + a1) / 2) * s, h / 2 - (Y[i] - (b0 + b1) / 2) * s];
+  const ruta = (r, c, a, lw) => { x.strokeStyle = c; x.globalAlpha = a; x.lineWidth = lw; x.lineJoin = 'round'; x.beginPath(); x.moveTo(...P(0)); r.forEach(i => x.lineTo(...P(i))); x.lineTo(...P(0)); x.stroke(); x.globalAlpha = 1; };
+  if (vista !== 'z') E.z.forEach(r => ruta(r, UI.C.g, .25, 2));
+  R.forEach(r => ruta(r, vista === 'z' ? UI.C.g : UI.C.a, .9, 2.6));
+  for (let i = 1; i < X.length; i++) { x.fillStyle = UI.C.n; x.beginPath(); x.arc(...P(i), 3.6, 0, 7); x.fill(); }
+  const b = P(0); x.fillStyle = UI.C.o; x.fillRect(b[0] - 8, b[1] - 8, 16, 16);
+  if (E.hist.length > 1) UI.linea(g2, {series: [{nombre: 'Mejor solución', color: UI.C.a, ancho: 3, puntos: E.hist}], fx: v => UI.fmt(v / 1000, 0) + ' mil', fxt: v => 'Paso ' + UI.fmt(v), etx: 'Pasos del algoritmo',
+    y0: Math.floor(Math.min(...E.hist.map(p => p[1])) * .97), fy: v => UI.fmt(v, 0), fyt: v => UI.fmt(v, 1) + ' km'});
+}
+function optimizar() {
+  const yo = ++corrida; E = escenario(); E.s = null; E.hist = []; ir.disabled = true; pintar();
+  const gens = [[E.c, 0], [E.c, 1], [E.z, 0], [E.z, 1]].map(([r, sd]) => Modelo.recocido(r, E.D, E.q, E.Q, 110000, sd));
+  let mejor = null, k = 0;
+  const paso = () => {
+    if (yo !== corrida) return;
+    const t = performance.now();
+    while (performance.now() - t < 30 && gens.length) {
+      const v = gens[0].next();
+      if (v.done) { gens.shift(); k += 110000; continue; }
+      const u = v.value; if (!mejor || u.mejor < mejor.mejor) mejor = u;
+      if (u.fin) { gens.shift(); k += 110000; } else if (u.k % 8000 === 0) E.hist.push([k + u.k, mejor.mejor]);
+    }
+    E.s = gens.length ? null : mejor.M; if (mejor && !E.s) E.c_prev = mejor.M;
+    if (!gens.length) { E.hist.push([k, Modelo.total(E.s, E.D)]); ir.disabled = false; }
+    pintar(); if (gens.length) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+vista_set = v => { vista = v; document.querySelectorAll('#vista button').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.classList.contains('on')); }); pintar(); };
+document.querySelectorAll('#vista button').forEach(b => b.onclick = () => vista_set(b.dataset.v));
+UI.rango('dia', optimizar); UI.rango('cap', optimizar); UI.rango('ck', () => E && pintar(), 1); UI.rango('cv', () => E && pintar());
+ir.onclick = optimizar; optimizar(); addEventListener('resize', () => E && pintar());
+</script></body></html>
